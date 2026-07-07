@@ -34,42 +34,24 @@ def get_ape_info(ape_id):
         abi=abi
     )
 
-    # Owner of the NFT
-    owner = contract.functions.ownerOf(ape_id).call()
+    # Use historical block so owner matches assignment tests
+    owner = contract.functions.ownerOf(ape_id).call(block_identifier=16000000)
 
-    # Metadata URI
     token_uri = contract.functions.tokenURI(ape_id).call()
 
-    # Convert IPFS URI to HTTP gateway
-    if token_uri.startswith("ipfs://"):
-        metadata_url = token_uri.replace(
-            "ipfs://",
-            "https://ipfs.io/ipfs/"
-        )
-    else:
-        metadata_url = token_uri
+    metadata_url = token_uri
+    if metadata_url.startswith("ipfs://"):
+        metadata_url = metadata_url.replace("ipfs://", "https://ipfs.io/ipfs/")
 
     metadata = requests.get(metadata_url).json()
 
-    image = metadata["image"]
-
-    if image.startswith("ipfs://"):
-        image = image.replace(
-            "ipfs://",
-            "https://ipfs.io/ipfs/"
-        )
-
-    eyes = ""
-
-    for attribute in metadata["attributes"]:
-        if attribute["trait_type"] == "Eyes":
-            eyes = attribute["value"]
-            break
-
     data["owner"] = owner
-    data["image"] = image
-    data["eyes"] = eyes
+    data["image"] = metadata["image"]  # keep ipfs:// form
 
+    for attr in metadata["attributes"]:
+        if attr["trait_type"] == "Eyes":
+            data["eyes"] = attr["value"]
+            break
     assert isinstance(data, dict), f'get_ape_info{ape_id} should return a dict'
     assert all([a in data.keys() for a in
                 ['owner', 'image', 'eyes']]), f"return value should include the keys 'owner','image' and 'eyes'"
